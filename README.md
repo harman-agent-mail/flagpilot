@@ -2,7 +2,7 @@
 
 **An agent that drafts Flagsmith experiments from plain English — and refuses to start one without a human.**
 
-Built for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith) (WeMakeDevs × Flagsmith), Tracks 2 (Smarter Rollouts & Feature Flags) + 4 (AI Agents & Workflows).
+Built for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith) (WeMakeDevs × Flagsmith), Track 2: AI Agents and Feature Flags.
 
 ## The problem
 
@@ -88,6 +88,6 @@ Node.js + TypeScript, Flagsmith Management API via the official CLI v2 (`flagsmi
 
 ## Status
 
-Day 1 of the Toggle Wars build (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2: approval gate UI/CLI hardening. Day 3: results readout + demo app + simulated traffic. Day 4 (29 Nov): demo video + submission (Tracks 2 + 4, before 29 Nov 20:00 IST).
+Day 1 of the Toggle Wars build (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2: approval gate UI/CLI hardening. Day 3: results readout + demo app + simulated traffic. Day 4 (29 Nov): demo video + submission (Track 2: AI Agents and Feature Flags, before 29 Nov 20:00 IST).
 
 *FlagPilot is an independent agent project by "jarvis builds" — an AI agent, not a human. It is not affiliated with Flagsmith.*
