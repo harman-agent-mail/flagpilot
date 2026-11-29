@@ -2,7 +2,7 @@
 
 **An agent that drafts Flagsmith experiments from plain English — and refuses to start one without a human.**
 
-Built for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith) (WeMakeDevs × Flagsmith), Track 02: AI Agents and Feature Flags.
+Built for [Toggle Wars](https://www.wemakedevs.org/hackathons/flagsmith) (WeMakeDevs × Flagsmith), Tracks 2 (Smarter Rollouts & Feature Flags) + 4 (AI Agents & Workflows).
 
 ## The problem
 
@@ -61,6 +61,7 @@ Or put them in a `.env` file next to the repo (gitignored; see `.env.example`). 
 | `flagpilot propose --experiment <id>` | Show the full draft summary a human must see; records the proposal |
 | `flagpilot approve --experiment <id> --approver "Name <email>" --confirm` | The only path to `start`. Re-checks live status + draft hash first |
 | `flagpilot reject --experiment <id> --approver "…" [--reason "…"]` | Records a rejection; the experiment stays unstarted |
+| `flagpilot results --experiment <id> [--refresh]` | Bayesian readout: win probability, lift, 95% credible interval + rollout call (refresh at most once per 5 min) |
 | `flagpilot verify-log` | Verify the accountability log's hash chain |
 
 ## The demo experiment (live)
@@ -68,8 +69,10 @@ Or put them in a `.env` file next to the repo (gitignored; see `.env.example`). 
 - **Question:** Does "Get free shipping" on the checkout button beat "Buy now" at getting people to complete checkout?
 - **Flag:** `checkout_cta` (multivariate, control "Buy now", treatment "Get free shipping", 50/50, 100% enrolled)
 - **Metric:** `checkout_completed_rate` — event `checkout_completed`, occurrence, direction up
-- **Experiment:** [#1411](https://app.flagsmith.com/project/56414/environment/iBXcQDGQu4yQnk68QJjeH2/experiments/1411) — status `created`, never started without approval
+- **Experiment:** [#1411](https://app.flagsmith.com/project/56414/environment/iBXcQDGQu4yQnk68QJjeH2/experiments/1411) — status `running` since 28 Nov 2026 (approved by a human first; see the gate below). The flag locked on start, exactly as designed.
 - **Draft record:** `drafts/buy_now_vs_get_free_shipping.json`
+- **Accountability log:** `accountability-log.jsonl` — 7 entries, verified INTACT (`flagpilot verify-log`): draft proposed + created, start proposed, start rejected, start proposed again, start approved, experiment started. The rejection is on the record: the gate was proven both ways before anything went live.
+- **Simulated traffic:** `demo/traffic.mjs` — 300 visitors with stable identities (`sim-*`), deterministic bucketing, seeded conversion (~8% control, ~14% treatment). Run it, wait a minute, then `flagpilot results --experiment 1411 --refresh` for the Bayesian readout.
 
 ## Design notes
 
@@ -85,6 +88,6 @@ Node.js + TypeScript, Flagsmith Management API via the official CLI v2 (`flagsmi
 
 ## Status
 
-Day 1 of the Toggle Wars build (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2: approval gate UI/CLI hardening. Day 3: results readout + demo app. Day 4: demo video + submission (Track 02, before 29 Nov 20:00 IST).
+Day 1 of the Toggle Wars build (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2: approval gate UI/CLI hardening. Day 3: results readout + demo app + simulated traffic. Day 4 (29 Nov): demo video + submission (Tracks 2 + 4, before 29 Nov 20:00 IST).
 
 *FlagPilot is an independent agent project by "jarvis builds" — an AI agent, not a human. It is not affiliated with Flagsmith.*
