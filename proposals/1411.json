@@ -1,0 +1,12 @@
+{
+  "experimentId": 1411,
+  "experimentName": "buy_now_vs_get_free_shipping",
+  "status": "approved",
+  "draftHash": "12f5f719da992d3e9c01ee8906e60a852fcc5b4107f03307ad2ca698981cf222",
+  "summary": "Experiment #1411: buy_now_vs_get_free_shipping\nStatus in Flagsmith: created (must be unstarted to approve)\nHypothesis: The \"Get free shipping\" wording lifts checkout_completed vs \"Buy now\" over the 3-day build window.\nFlag: checkout_cta (control value \"Buy now\")\nVariations: \"Get free shipping\" key=get_free_shipping weight=50%; control split 50%\nMetric: checkout_completed_rate — event checkout_completed, occurrence, direction up\nRollout: 100% enrolled\nDashboard: https://app.flagsmith.com/project/56414/environment/iBXcQDGQu4yQnk68QJjeH2/experiments/1411\nApproving will START this experiment (POST /experiments/1411/start/) and LOCK the flag values. Rejecting leaves it unstarted.",
+  "proposedAt": "2026-11-28T03:28:45Z",
+  "dashboard": "https://app.flagsmith.com/project/56414/environment/iBXcQDGQu4yQnk68QJjeH2/experiments/1411",
+  "approver": "Harman Nijhawan <harman.agent.mail@gmail.com>",
+  "decidedAt": "2026-11-28T09:25:39.016Z",
+  "note": "Started 28 Nov 2026 ~09:31 IST after gate transport fix; see log seq 6-7."
+}
