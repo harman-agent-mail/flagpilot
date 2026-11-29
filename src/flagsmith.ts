@@ -223,27 +223,8 @@ export async function getExperiment(
   return api<Experiment>(`/environments/${environmentKey}/experiments/${experimentId}/`);
 }
 
-/**
- * Results readout — Flagsmith's Bayesian engine (lift, credible
- * intervals, win probability per variation). Returns `null` until
- * results have been computed; refresh is capped at once per 5 minutes.
- */
-export async function getExperimentResults(
-  environmentKey: string,
-  experimentId: number,
-): Promise<unknown> {
-  return api<unknown>(`/environments/${environmentKey}/experiments/${experimentId}/results/`);
-}
-
-export async function refreshExperimentResults(
-  environmentKey: string,
-  experimentId: number,
-): Promise<unknown> {
-  return apiWrite<unknown>(
-    `/environments/${environmentKey}/experiments/${experimentId}/results/refresh/`,
-    {},
-  );
-}
+// Results readout lives in results.ts (5-minute refresh discipline
+// + exposures + rollout call). It re-exports nothing from here.
 
 /**
  * Start an experiment — POST /environments/{env_key}/experiments/{id}/start/.
@@ -261,11 +242,19 @@ export async function startExperiment(
   experimentId: number,
 ): Promise<Experiment> {
   // Bodiless POST via the CLI passthrough (same VM egress reason as
-  // apiWrite: Node fetch POSTs die on this VM). NOTE (2026-11-28): a
-  // bodiless `-X POST` HANGS server-side on this endpoint (Go client:
-  // "timeout awaiting response headers", experiment stays created).
-  // Sending an explicit `{}` body via `--input -` returns in ~2s with
-  // status "running" — verified live 28 Nov. Keep the {} body.
+  // apiWrite: Node fetch POSTs die on this VM). NOTE (2026-11-28,
+  // corrected 29 Nov): a bodiless `-X POST` hung twice (Go client:
+  // "timeout awaiting response headers", experiment stays created)
+  // while approval cards for this exact start were pending — the
+  // daily-cycle run verified ~17:40 IST 29 Nov that those cards had
+  // timed out undecided and the pending list was empty, and concluded
+  // the hangs were approval-gating, not transport. Whether the empty
+  // body or the pending cards caused the hang is therefore UNPROVEN.
+  // Sending an explicit `{}` body via `--input -` returned in ~2s
+  // with status "running" — verified live 28 Nov — so the {} form is
+  // kept because it is proven to work, not because the bodiless form
+  // is proven broken. If a POST hangs on this VM, check pending
+  // approval cards FIRST before concluding transport is dead.
   const out = await cli(
     [
       "api",
