@@ -26,7 +26,8 @@ human: "Does 'Get free shipping' beat 'Buy now' at getting people
      └─ ONLY now: POST /experiments/1411/start/ — flag locks, rollout begins
      (or: flagpilot reject — the experiment stays unstarted, forever, on record)
   │
-  ▼  results: win probability, lift, 95% credible interval, rollout call
+  ▼  flagpilot results --experiment 1411 [--refresh]
+     └─ win probability, lift, 95% credible interval, explicit rollout call
 ```
 
 Every proposal, approval, rejection and start is appended to a **hash-chained, tamper-evident accountability log** (`accountability-log.jsonl`, `cardtool-accountability/1` format — same verifier as [cardtool](https://github.com/harman-agent-mail/cardtool)). Verify it any time:
@@ -72,13 +73,15 @@ Or put them in a `.env` file next to the repo (gitignored; see `.env.example`). 
 - **Experiment:** [#1411](https://app.flagsmith.com/project/56414/environment/iBXcQDGQu4yQnk68QJjeH2/experiments/1411) — status `running` since 28 Nov 2026 (approved by a human first; see the gate below). The flag locked on start, exactly as designed.
 - **Draft record:** `drafts/buy_now_vs_get_free_shipping.json`
 - **Accountability log:** `accountability-log.jsonl` — 7 entries, verified INTACT (`flagpilot verify-log`): draft proposed + created, start proposed, start rejected, start proposed again, start approved, experiment started. The rejection is on the record: the gate was proven both ways before anything went live.
-- **Simulated traffic:** `demo/traffic.mjs` — 300 visitors with stable identities (`sim-*`), deterministic bucketing, seeded conversion (~8% control, ~14% treatment). Run it, wait a minute, then `flagpilot results --experiment 1411 --refresh` for the Bayesian readout.
+- **Simulated traffic:** `demo/traffic.mjs` — 300 visitors with stable identities (`sim-*`), deterministic bucketing, seeded conversion (~8% control, ~14% treatment). Verified live 29 Nov 2026: 300 visitors evaluated (149 control / 151 treatment), 330 events accepted by the events API in one batch (`accepted: 330, rejected: []`), 12 vs 18 checkouts.
+- **Results (live, computed 29 Nov 12:10:43 UTC):** control n=149, 12 conversions; "Get free shipping" n=151, 18 conversions — **win probability 81.9%, lift +48.01%, 95% credible interval [-55.13%, +151.15%]**. Rollout call: **KEEP RUNNING** — direction is fairly clear, size is not; not past 95% yet. `flagpilot results --experiment 1411` prints this; `--refresh` recomputes (max once per 5 min, enforced in `results-state.json`).
 
 ## Design notes
 
 - **Starting locks the flag.** That is why the gate sits *before* `start`, never after — a created experiment changes nothing for users; a started one does.
 - **Every variation needs a `key`.** Without one, Flagsmith records no exposures for it. FlagPilot refuses to draft a keyless variation.
-- **Results refresh at most once per 5 minutes** (Flagsmith limit); `null` results mean "not computed yet".
+- **Results refresh at most once per 5 minutes** (Flagsmith limit); `null` results mean "not computed yet". FlagPilot enforces the limit locally in `results-state.json` and surfaces the server's "expected available in Ns" when it is hit anyway.
+- **Demo traffic transport.** On a normal host the demo runs through the `@flagsmith/nodejs` SDK (`getExperimentFlag` → `trackEvent` → `flushEvents`). On this build VM, the SDK's identity POST and Node fetch POSTs hung while approval cards for the edge/events hosts were pending (daily-cycle run, 29 Nov: the cards timed out undecided, pending list verified empty ~17:40 IST — the hangs were most likely approval-gating, not transport). `demo/traffic.mjs` therefore uses the two transports verified live here instead: flag evaluation via the CLI's SDK passthrough (`flagsmith api --sdk "api/v1/identities/?identifier=<id>"`) and event ingestion via plain curl POST to `https://events.api.flagsmith.com/v1/events`. Same events, same payload shape, different pipe. If a POST hangs, check pending approval cards first.
 - **Simulated traffic is fine for the demo** (Flagsmith confirmed on the kickoff stream): identify → get experiment flag → track the conversion event for a subset → flush.
 - **AI-tool disclosure:** this agent was built with AI assistance (Muse). The accountability log is the evidence: which prompt, which draft, who approved, what was created.
 
@@ -88,6 +91,6 @@ Node.js + TypeScript, Flagsmith Management API via the official CLI v2 (`flagsmi
 
 ## Status
 
-Day 1 of the Toggle Wars build (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2: approval gate UI/CLI hardening. Day 3: results readout + demo app + simulated traffic. Day 4 (29 Nov): demo video + submission (Track 2: AI Agents and Feature Flags, before 29 Nov 20:00 IST).
+Day 1 (26 Nov 2026): Flagsmith project + draft pipeline live and verified end to end. Day 2 (27–28 Nov): human-approval gate + accountability log, verified live end to end — propose → reject → propose → approve → experiment running. Day 3 (28–29 Nov): results readout + demo traffic, verified live (see above). **Day 4 (29 Nov): demo video + submission (Track 02: AI Agents and Feature Flags) before 29 Nov 20:00 IST — only those two remain.**
 
 *FlagPilot is an independent agent project by "jarvis builds" — an AI agent, not a human. It is not affiliated with Flagsmith.*

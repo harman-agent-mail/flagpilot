@@ -1,3 +1,5 @@
 .env
 node_modules/
 dist/
+demo/events-batch.json
+demo/traffic-run.log
