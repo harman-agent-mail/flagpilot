@@ -5,6 +5,7 @@
 //   flagpilot propose --experiment <id> [--project N] [--env KEY]
 //   flagpilot approve --experiment <id> --approver "Name <email>" --confirm
 //   flagpilot reject --experiment <id> --approver "Name <email>" [--reason "..."]
+//   flagpilot results --experiment <id> [--refresh]   (Bayesian readout + rollout call)
 //
 // The draft pipeline turns a plain-English prompt into a Flagsmith
 // experiment DRAFT: multivariate flag + keyed variation + metric +
@@ -27,11 +28,14 @@ import {
   createExperiment,
   createMetric,
   createMultivariateFeature,
+  getExperiment,
+  getExperimentResults,
   getFeature,
   listEnvironments,
   listExperiments,
   listProjects,
   listWarehouseConnections,
+  refreshExperimentResults,
 } from "./flagsmith.js";
 import { approve, propose, reject } from "./gate.js";
 
@@ -295,6 +299,67 @@ async function cmdReject(): Promise<void> {
   console.log("Logged: experiment-start-rejected (hash-chained). Re-propose to start over.");
 }
 
+async function cmdResults(): Promise<void> {
+  const id = arg("--experiment") ? Number(arg("--experiment")) : NaN;
+  if (!Number.isFinite(id)) {
+    throw new Error("Usage: flagpilot results --experiment <id> [--refresh] [--env KEY]");
+  }
+  const envKey = envKeyOrArg();
+  if (has("--refresh")) {
+    await refreshExperimentResults(envKey, id);
+    console.log("Results refresh requested (Flagsmith allows at most one per 5 minutes).");
+  }
+  const results = await getExperimentResults(envKey, id);
+  if (results === null || results === undefined) {
+    console.log(`Experiment #${id}: no results computed yet — exposures may still be landing, or the refresh has not run. Try again in a few minutes (flagpilot results --experiment ${id} --refresh).`);
+    return;
+  }
+  const r = results as Record<string, unknown>;
+  // Defensive parse: the Bayesian payload shape varies; print the
+  // headline fields when present, otherwise the raw JSON.
+  const variations = (r.results ?? r.variations ?? r.data) as
+    | Array<Record<string, unknown>>
+    | undefined;
+  console.log(`Results for experiment #${id}:`);
+  if (Array.isArray(variations) && variations.length > 0) {
+    let best: Record<string, unknown> | null = null;
+    let bestWin = -1;
+    for (const v of variations) {
+      const name = String(v.variation ?? v.name ?? v.key ?? "?");
+      const win = Number(v.win_probability ?? v.probability_to_be_best ?? v.winProbability ?? NaN);
+      const lift = Number(v.lift ?? v.uplift ?? NaN);
+      const ci = (v.credible_interval ?? v.credibleInterval ?? v.ci) as
+        | [number, number]
+        | undefined;
+      const exposures = v.exposures ?? v.exposure_count ?? "?";
+      const conversions = v.conversions ?? v.conversion_count ?? "?";
+      console.log(
+        `  ${name}: win=${Number.isFinite(win) ? (win * 100).toFixed(1) + "%" : "?"} lift=${Number.isFinite(lift) ? (lift * 100).toFixed(1) + "%" : "?"} 95% CI=${Array.isArray(ci) ? `[${(ci[0] * 100).toFixed(1)}%, ${(ci[1] * 100).toFixed(1)}%]` : "?"} exposures=${exposures} conversions=${conversions}`,
+      );
+      if (Number.isFinite(win) && win > bestWin) {
+        bestWin = win;
+        best = v;
+      }
+    }
+    if (best) {
+      const ci = (best.credible_interval ?? best.credibleInterval ?? best.ci) as
+        | [number, number]
+        | undefined;
+      const ciLowOk = Array.isArray(ci) && ci[0] > 0;
+      if (bestWin >= 0.95 && ciLowOk) {
+        console.log(`Rollout call: ROLL OUT "${best.variation ?? best.name ?? best.key}" — ${Math.round(bestWin * 100)}% win probability and the whole 95% credible interval is above zero.`);
+      } else if (bestWin >= 0.8 && ciLowOk) {
+        console.log(`Rollout call: KEEP RUNNING — direction fairly clear (${Math.round(bestWin * 100)}% win), but the interval is still wide; more exposures before switching the default.`);
+      } else {
+        console.log(`Rollout call: KEEP RUNNING — no variation has cleared the bar yet (best ${Math.round(bestWin * 100)}% win).`);
+      }
+    }
+  } else {
+    console.log(JSON.stringify(results, null, 2));
+  }
+  console.log(`Dashboard: https://app.flagsmith.com/project/${projectIdOrArg()}/environment/${envKey}/experiments/${id}`);
+}
+
 async function main(): Promise<void> {
   loadEnv();
   const cmd = process.argv[2];
@@ -303,6 +368,7 @@ async function main(): Promise<void> {
   else if (cmd === "propose") await cmdPropose();
   else if (cmd === "approve") await cmdApprove();
   else if (cmd === "reject") await cmdReject();
+  else if (cmd === "results") await cmdResults();
   else if (cmd === "verify-log") {
     const r = verifyLog(LOG_PATH);
     if (r.ok) {
@@ -317,7 +383,7 @@ async function main(): Promise<void> {
       process.exitCode = 1;
     }
   } else {
-    console.log("Usage: flagpilot <draft|status|propose|approve|reject|verify-log>");
+    console.log("Usage: flagpilot <draft|status|propose|approve|reject|results|verify-log>");
     console.log('  draft --prompt "..." [--create] [--project N] [--env KEY]');
     console.log("  propose --experiment <id> [--project N] [--env KEY]");
     console.log('  approve --experiment <id> --approver "Name <email>" --confirm');

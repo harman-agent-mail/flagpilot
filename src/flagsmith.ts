@@ -224,6 +224,28 @@ export async function getExperiment(
 }
 
 /**
+ * Results readout — Flagsmith's Bayesian engine (lift, credible
+ * intervals, win probability per variation). Returns `null` until
+ * results have been computed; refresh is capped at once per 5 minutes.
+ */
+export async function getExperimentResults(
+  environmentKey: string,
+  experimentId: number,
+): Promise<unknown> {
+  return api<unknown>(`/environments/${environmentKey}/experiments/${experimentId}/results/`);
+}
+
+export async function refreshExperimentResults(
+  environmentKey: string,
+  experimentId: number,
+): Promise<unknown> {
+  return apiWrite<unknown>(
+    `/environments/${environmentKey}/experiments/${experimentId}/results/refresh/`,
+    {},
+  );
+}
+
+/**
  * Start an experiment — POST /environments/{env_key}/experiments/{id}/start/.
  * Status becomes "running" and the flag locks.
  *
@@ -239,13 +261,20 @@ export async function startExperiment(
   experimentId: number,
 ): Promise<Experiment> {
   // Bodiless POST via the CLI passthrough (same VM egress reason as
-  // apiWrite: Node fetch POSTs die on this VM).
-  const out = await cli([
-    "api",
-    `/api/v1/environments/${environmentKey}/experiments/${experimentId}/start/`,
-    "-X",
-    "POST",
-  ]);
+  // apiWrite: Node fetch POSTs die on this VM). NOTE (2026-11-28): a
+  // bodiless `-X POST` HANGS server-side on this endpoint (Go client:
+  // "timeout awaiting response headers", experiment stays created).
+  // Sending an explicit `{}` body via `--input -` returns in ~2s with
+  // status "running" — verified live 28 Nov. Keep the {} body.
+  const out = await cli(
+    [
+      "api",
+      `/api/v1/environments/${environmentKey}/experiments/${experimentId}/start/`,
+      "--input",
+      "-",
+    ],
+    "{}",
+  );
   return JSON.parse(out) as Experiment;
 }
 
